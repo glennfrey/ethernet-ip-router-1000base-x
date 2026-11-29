@@ -47,6 +47,7 @@ module eth_mac_1000base_x #(
     localparam [2:0] RX_DATA = 3'd2;
     localparam [2:0] RX_OUT  = 3'd3;
     localparam [2:0] RX_DROP = 3'd4;
+    localparam [2:0] RX_DROP_OVERFLOW = 3'd5;
 
     reg [3:0] tx_state;
     reg [2:0] rx_state;
@@ -63,6 +64,8 @@ module eth_mac_1000base_x #(
     reg [31:0] rx_crc;
     reg rx_error_seen;
     reg rx_too_long;
+    reg rx_drop_pending;
+    reg rx_overflow_active;
 
     function [31:0] crc32_byte;
         input [31:0] crc_in;
@@ -86,7 +89,7 @@ module eth_mac_1000base_x #(
     wire [31:0] rx_crc_next      = crc32_byte(rx_crc, gmii_rxd);
 
     assign s_tx_ready = (tx_state == TX_DATA);
-    assign m_rx_data  = rx_mem[rx_read_count];
+    assign m_rx_data  = rx_mem[rx_read_count[$clog2(MAX_FRAME)-1:0]];
     assign m_rx_valid = (rx_state == RX_OUT);
     assign m_rx_last  = (rx_state == RX_OUT) &&
                         (rx_read_count == (rx_output_length - 1'b1));
@@ -199,6 +202,8 @@ module eth_mac_1000base_x #(
             rx_crc              <= 32'hFFFFFFFF;
             rx_error_seen       <= 1'b0;
             rx_too_long         <= 1'b0;
+            rx_drop_pending     <= 1'b0;
+            rx_overflow_active  <= 1'b0;
             rx_good_frame_count <= 32'd0;
             rx_bad_frame_count  <= 32'd0;
             rx_overflow_count   <= 32'd0;
@@ -230,7 +235,7 @@ module eth_mac_1000base_x #(
                 RX_DATA: begin
                     if (gmii_rx_dv) begin
                         if (rx_write_count < MAX_FRAME)
-                            rx_mem[rx_write_count] <= gmii_rxd;
+                            rx_mem[rx_write_count[$clog2(MAX_FRAME)-1:0]] <= gmii_rxd;
                         else
                             rx_too_long <= 1'b1;
                         rx_write_count <= rx_write_count + 1'b1;
@@ -245,6 +250,8 @@ module eth_mac_1000base_x #(
                             (rx_crc == 32'hDEBB20E3)) begin
                             rx_output_length    <= rx_write_count - 16'd4;
                             rx_read_count       <= 16'd0;
+                            rx_drop_pending     <= 1'b0;
+                            rx_overflow_active  <= 1'b0;
                             rx_state            <= RX_OUT;
                             rx_good_frame_count <= rx_good_frame_count + 1'b1;
                         end else begin
@@ -254,13 +261,35 @@ module eth_mac_1000base_x #(
                     end
                 end
                 RX_OUT: begin
-                    if (gmii_rx_dv)
-                        rx_overflow_count <= rx_overflow_count + 1'b1;
+                    // GMII cannot be backpressured while the validated frame is
+                    // draining. Count each newly observed overlapping frame once,
+                    // then discard through its ending DV edge before reacquiring.
+                    if (gmii_rx_dv) begin
+                        if (!rx_overflow_active)
+                            rx_overflow_count <= rx_overflow_count + 1'b1;
+                        rx_overflow_active <= 1'b1;
+                        rx_drop_pending    <= 1'b1;
+                    end else begin
+                        rx_overflow_active <= 1'b0;
+                    end
                     if (m_rx_ready) begin
-                        if (rx_read_count == (rx_output_length - 1'b1))
-                            rx_state <= RX_IDLE;
-                        else
+                        if (rx_read_count == (rx_output_length - 1'b1)) begin
+                            if (rx_drop_pending || gmii_rx_dv)
+                                rx_state <= RX_DROP_OVERFLOW;
+                            else
+                                rx_state <= RX_IDLE;
+                            rx_drop_pending    <= 1'b0;
+                            rx_overflow_active <= 1'b0;
+                        end else begin
                             rx_read_count <= rx_read_count + 1'b1;
+                        end
+                    end
+                end
+                RX_DROP_OVERFLOW: begin
+                    if (!gmii_rx_dv) begin
+                        rx_drop_pending    <= 1'b0;
+                        rx_overflow_active <= 1'b0;
+                        rx_state           <= RX_IDLE;
                     end
                 end
                 RX_DROP: begin

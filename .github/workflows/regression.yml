@@ -1,0 +1,27 @@
+name: RTL regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  simulate-lint-synthesize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install HDL tools
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
+      - name: Run simulation regressions
+        run: make test
+      - name: Run lint
+        run: make lint
+      - name: Run generic synthesis checks
+        run: make synth
+      - name: Upload failure/build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ethernet-router-build-logs
+          path: build/**/*.log
+          if-no-files-found: ignore

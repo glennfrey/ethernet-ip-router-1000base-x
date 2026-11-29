@@ -500,7 +500,7 @@ module pcs_8b10b_decoder (
     always @(*) begin
         ones = 4'd0;
         for (bit_index = 0; bit_index < 10; bit_index = bit_index + 1)
-            ones = ones + rx_code[bit_index];
+            ones = ones + {3'd0, rx_code[bit_index]};
     end
 
     always @(posedge clk) begin

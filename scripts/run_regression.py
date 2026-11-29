@@ -21,6 +21,8 @@ CODEC = [
     "rtl/phy/pcs_8b10b_encoder.v",
     "rtl/phy/pcs_8b10b_decoder.v",
 ]
+FIFO = ["rtl/phy/router_async_fifo_fwft.v"]
+PCS = CODEC + FIFO + ["rtl/phy/pcs_1000base_x.v"]
 PHY = CODEC + [
     "rtl/phy/router_async_fifo_fwft.v",
     "rtl/phy/pcs_1000base_x.v",
@@ -35,6 +37,11 @@ TOP = ["rtl/eth_ip_router_1000base_x.v"]
 TESTS = [
     ("codec_8b10b", "tb_pcs_8b10b", CODEC + ["tb/tb_pcs_8b10b.v"],
      "ALL 8B/10B TESTS PASSED"),
+    ("async_fifo", "tb_async_fifo_fwft", FIFO + ["tb/tb_async_fifo_fwft.v"],
+     "ALL ASYNC FIFO FWFT TESTS PASSED"),
+    ("pcs_sync_hardening", "tb_pcs_sync_hardening",
+     PCS + ["tb/tb_pcs_sync_hardening.v"],
+     "ALL PCS SYNCHRONIZATION HARDENING TESTS PASSED"),
     ("pcs_1000base_x", "tb_pcs_1000base_x", PHY + ["tb/tb_pcs_1000base_x.v"],
      "ALL 1000BASE-X-ORIENTED PCS TESTS PASSED"),
     ("ethernet_mac", "tb_eth_mac_1000base_x", MAC + ["tb/tb_eth_mac_1000base_x.v"],
@@ -87,7 +94,7 @@ def main():
             print("FAIL: simulation checks for " + name)
             return 1
 
-    print("\nALL 5 ETHERNET/IP 1000BASE-X REGRESSION TESTS PASSED")
+    print("\nALL " + str(len(TESTS)) + " ETHERNET/IP 1000BASE-X REGRESSION TESTS PASSED")
     return 0
 
 

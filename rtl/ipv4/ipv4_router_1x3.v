@@ -107,8 +107,8 @@ module ipv4_router_1x3 #(
         input [19:0] sum_in;
         reg [19:0] work;
         begin
-            work = {4'd0, sum_in[15:0]} + sum_in[19:16];
-            work = {4'd0, work[15:0]} + work[19:16];
+            work = {4'd0, sum_in[15:0]} + {16'd0, sum_in[19:16]};
+            work = {4'd0, work[15:0]} + {16'd0, work[19:16]};
             fold_checksum = work[15:0];
         end
     endfunction
@@ -129,7 +129,7 @@ module ipv4_router_1x3 #(
     endfunction
 
     assign s_rx_ready = (state == ST_COLLECT);
-    assign m_tx_data = frame_mem[output_count];
+    assign m_tx_data = frame_mem[output_count[$clog2(MAX_FRAME)-1:0]];
     assign m_tx_last = (state == ST_OUTPUT) &&
                        (output_count == (output_frame_length - 1'b1));
 
@@ -164,7 +164,7 @@ module ipv4_router_1x3 #(
                 ST_COLLECT: begin
                     if (s_rx_valid && s_rx_ready) begin
                         if (write_count < MAX_FRAME)
-                            frame_mem[write_count] <= s_rx_data;
+                            frame_mem[write_count[$clog2(MAX_FRAME)-1:0]] <= s_rx_data;
                         else
                             input_too_long <= 1'b1;
                         write_count <= write_count + 1'b1;
@@ -193,7 +193,7 @@ module ipv4_router_1x3 #(
                 end
                 ST_CHECK_SUM: begin
                     checksum_sum <= checksum_sum +
-                        {frame_mem[14 + (sum_index * 2)],
+                        {4'd0, frame_mem[14 + (sum_index * 2)],
                          frame_mem[15 + (sum_index * 2)]};
                     if (sum_index == 4'd9)
                         state <= ST_CHECK_FOLD;
@@ -243,10 +243,10 @@ module ipv4_router_1x3 #(
                 end
                 ST_REWRITE: begin
                     if (rewrite_index < 4'd6)
-                        frame_mem[rewrite_index] <=
+                        frame_mem[{{($clog2(MAX_FRAME)-4){1'b0}}, rewrite_index}] <=
                             mac_byte(selected_destination_mac, rewrite_index);
                     else
-                        frame_mem[rewrite_index] <=
+                        frame_mem[{{($clog2(MAX_FRAME)-4){1'b0}}, rewrite_index}] <=
                             mac_byte(selected_source_mac, rewrite_index - 4'd6);
                     if (rewrite_index == 4'd11)
                         state <= ST_TTL_CLEAR;
@@ -263,7 +263,7 @@ module ipv4_router_1x3 #(
                 end
                 ST_NEW_SUM: begin
                     checksum_sum <= checksum_sum +
-                        {frame_mem[14 + (sum_index * 2)],
+                        {4'd0, frame_mem[14 + (sum_index * 2)],
                          frame_mem[15 + (sum_index * 2)]};
                     if (sum_index == 4'd9)
                         state <= ST_NEW_FOLD;

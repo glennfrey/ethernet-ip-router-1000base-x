@@ -137,7 +137,7 @@ module pcs_8b10b_encoder (
     always @(*) begin
         ones = 4'd0;
         for (bit_index = 0; bit_index < 10; bit_index = bit_index + 1)
-            ones = ones + code_out[bit_index];
+            ones = ones + {3'd0, code_out[bit_index]};
     end
 
     always @(posedge clk) begin

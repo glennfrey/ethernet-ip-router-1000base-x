@@ -41,8 +41,10 @@ module router_async_fifo_fwft #(
     wire write_fire = w_en && !full;
     wire read_fire  = r_en && !empty;
 
-    wire [PTR_WIDTH-1:0] wr_bin_next = wr_bin + write_fire;
-    wire [PTR_WIDTH-1:0] rd_bin_next = rd_bin + read_fire;
+    wire [PTR_WIDTH-1:0] wr_bin_next =
+        wr_bin + {{(PTR_WIDTH-1){1'b0}}, write_fire};
+    wire [PTR_WIDTH-1:0] rd_bin_next =
+        rd_bin + {{(PTR_WIDTH-1){1'b0}}, read_fire};
     wire [PTR_WIDTH-1:0] wr_gray_next = (wr_bin_next >> 1) ^ wr_bin_next;
     wire [PTR_WIDTH-1:0] rd_gray_next = (rd_bin_next >> 1) ^ rd_bin_next;
 

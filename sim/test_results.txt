@@ -1,0 +1,111 @@
+Ethernet / IPv4 Router Hardening Validation
+Date: 2026-11-28
+Baseline: 5a46a2d (Add 1000BASE-X Ethernet and IPv4 router RTL with regressions)
+Command: make ci
+Result: PASS
+
+Tools used for this recorded run
+- Icarus Verilog 11.0
+- Verilator 5.006
+- Yosys 0.23
+
+Simulation regressions: 7/7 passed
+
+1. codec_8b10b
+   PASS: directed standard-code and K28.5 checks
+   PASS: all 256 data symbols and 12 controls in both RD states
+   PASS: invalid control input handling
+   PASS: invalid-code and disparity-error detection
+   797 loopback symbols checked
+
+2. async_fifo
+   PASS: full, full-write rejection, FWFT order, and empty
+   PASS: asynchronous simultaneous traffic and pointer wrap
+   PASS: reset with buffered data and post-reset reuse
+
+3. pcs_sync_hardening
+   PASS: disparity-invalid COM cannot advance synchronization
+   PASS: COM error burst causes reacquisition and recovery
+
+4. pcs_1000base_x
+   PASS: bidirectional behavioral PCS links synchronized
+   PASS: /I/-/S/-/T/-/R/ normal packet path
+   PASS: /V/ maps to GMII RX_ER
+
+5. ethernet_mac
+   PASS: preamble, minimum padding, CRC-32 FCS, and IFG
+   PASS: RX backpressure and output stability
+   PASS: consecutive frames and independent padding/CRC
+   PASS: corrupted-FCS rejection
+   PASS: malformed-preamble rejection
+   PASS: TX underrun error propagation and RX rejection
+   PASS: one overflow event per overlapping frame and safe drain
+   PASS: valid frame after overflow recovery
+   PASS: maximum accepted received frame
+   PASS: oversized received frame rejection
+   PASS: reset during RX backpressure and post-reset recovery
+
+6. ipv4_router
+   PASS: longest-prefix route and header rewrite to port 1
+   PASS: port 0 output backpressure and stream stability
+   PASS: route to port 2 and consecutive-frame reuse
+   PASS: Ethernet padding removal using IPv4 total length
+   PASS: minimum IPv4 header-only frame
+   PASS: maximum buffered frame boundary
+   PASS: TTL exhaustion drop
+   PASS: no-route drop
+   PASS: bad-checksum drop
+   PASS: malformed IPv4 total-length drop
+   PASS: unsupported IPv4 version/IHL drop
+   PASS: oversized-frame drop
+   PASS: valid routing after all drop classes
+   PASS: reset during backpressure and post-reset recovery
+
+7. full_stack
+   PASS: ingress and all three serial egress links synchronized
+   PASS: serial routed frames through ports 0, 1, and 2
+   PASS: padded and unpadded routed frames
+   PASS: bad-checksum, TTL-exhaustion, and no-route drops without egress frames
+   PASS: serial-integrated bad-FCS rejection at ingress MAC
+   PASS: valid routed traffic after protocol/MAC drops
+   PASS: link disable/re-enable and COM reacquisition on all ports
+   PASS: valid routed traffic after link recovery
+
+Lint: 3/3 targets passed
+- eth_mac_1000base_x
+- ipv4_router_1x3
+- pcs_1000base_x with codec and asynchronous FIFO dependencies
+
+Verilator uses -Wall. Only PINCONNECTEMPTY and SYNCASYNCNET are suppressed for
+reasons documented in docs/implementation.md. Width/index/unused-signal warnings
+remain enabled and fatal. Final lint logs contain no warnings.
+
+Generic synthesis: 3/3 targets passed
+- Hierarchy checks, proc, memory, flatten, techmap, and check -assert completed.
+- eth_mac_1000base_x: 40,387 generic mapped cells
+- ipv4_router_1x3: 40,403 generic mapped cells
+- pcs_1000base_x including flattened codec/FIFO: 4,139 generic mapped cells
+
+These counts are specific to this generic Yosys 0.23 flow. They are not FPGA
+utilization, ASIC area, absolute hardware cost, or timing-closure claims. The
+large MAC/IPv4 counts include register-mapped frame buffers. Yosys memory-to-
+register warnings are expected for this generic flow. The behavioral real-valued
+PMA/channel and analog top-level integration are excluded from synthesis.
+
+Informational tool output
+- Icarus reports @* sensitivity to all words of selected testbench arrays. These
+  are sensitivity notes, not failures.
+- Full simulation and lint logs are under build/ after running make ci.
+
+Negative-test confirmation during hardening
+- Original PCS RTL: one wrong-RD COM incorrectly produced comma_count=1.
+- Original MAC RTL: one overlapping frame produced 72 overflow counts.
+- Fixed RTL passes the same directed checks.
+- A continuous serial-inversion assumption was withdrawn rather than reported as
+  a DUT recovery failure; see docs/bug_log.md B07.
+
+Scope reminder
+Passing make ci demonstrates the documented educational subset only. It does not
+establish IEEE compliance, analog/electrical operation, complete Clause 36/37,
+line-rate/back-to-back throughput, ARP/ICMP support, constrained timing closure,
+CDC sign-off, FPGA implementation, coverage closure, or production readiness.
