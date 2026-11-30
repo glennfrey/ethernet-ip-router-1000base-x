@@ -1,0 +1,5 @@
+# Generated per run by run_classic_spyglass.sh.
+# @SDC_FILE@ is replaced with the absolute, shell-independent SDC path.
+# Reset intent is intentionally not guessed; inspect cdc_setup_check first.
+current_design pcs_1000base_x
+sdc_data -file {@SDC_FILE@}

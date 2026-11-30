@@ -1,0 +1,12 @@
+# Classic SpyGlass lint project. The runner supplies all env() variables.
+# This is not a VC Static vc_static_shell Tcl script.
+
+read_file -type sourcelist $env(RTL_FILELIST)
+
+set_option top $env(TOP_MODULE)
+set_option projectwdir $env(PROJECT_WORK_DIR)
+
+current_methodology $env(SPYGLASS_HOME)/GuideWare/latest/block/rtl_handoff
+current_goal Design_Read -top $env(TOP_MODULE)
+current_goal lint/lint_rtl -top $env(TOP_MODULE)
+set_goal_option report {summary moresimple}

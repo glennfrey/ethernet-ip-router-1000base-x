@@ -1,0 +1,29 @@
+# Classic SpyGlass CDC project. The runner supplies all env() variables.
+# This is not a VC Static vc_static_shell Tcl script.
+
+read_file -type sourcelist $env(RTL_FILELIST)
+read_file -type sgdc $env(SGDC_FILE)
+
+set_option top $env(TOP_MODULE)
+set_option projectwdir $env(PROJECT_WORK_DIR)
+
+# Translate the reviewed SDC clock intent into SGDC. Keep the translated file
+# as evidence. Do not auto-generate CDC false paths from asynchronous clock
+# groups: structural crossings must remain visible for review.
+set_option sdc2sgdc yes
+set_option sdc_generate_cfp no
+set_option support_sdc_style_escaped_name yes
+set_option sdc2sgdcfile $env(TRANSLATED_SGDC)
+
+current_methodology $env(SPYGLASS_HOME)/GuideWare/latest/block/rtl_handoff
+set_parameter sdc_domain_mode sta_scg
+set_parameter show_all_sdc_violations yes
+
+current_goal Design_Read -top $env(TOP_MODULE)
+current_goal $env(CDC_GOAL) -top $env(TOP_MODULE)
+set_goal_option report {summary moresimple}
+
+# No reset declaration, waiver, rule disable, or CDC false-path exception is
+# included initially. Check cdc/cdc_setup_check and the installed release's
+# SGDC help before adding reset intent. Never suppress a finding merely to
+# obtain a clean-looking report.
